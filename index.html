@@ -111,10 +111,8 @@ input:checked::after{content:"";position:absolute;left:5px;top:-9px;width:13px;h
 #suite>*{opacity:0;transition:opacity 1.2s}
 #suite.vu{pointer-events:auto}
 #suite.vu>*{opacity:1}
-#nomfin{font:400 clamp(64px,20vw,104px)/1.15 "Pinyon Script",cursive;padding:0 .2em;background:linear-gradient(100deg,#b98a35,#fff3cf 38%,#e2b75f 62%,#fff8e4);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-mask:linear-gradient(90deg,#000 45%,transparent 55%) 100% 0/220% 100%;mask:linear-gradient(90deg,#000 45%,transparent 55%) 100% 0/220% 100%}
-.vu #nomfin{-webkit-mask-position:0 0;mask-position:0 0;transition:opacity .2s,-webkit-mask-position 3s ease-in-out .2s,mask-position 3s ease-in-out .2s}
 #sigfin{width:190px;height:96px;margin:2px auto 0;display:block}
-.vu #sigfin{transition-delay:2.6s}.vu .mention{transition-delay:3s}.vu .mot{transition-delay:3.5s}.vu .fin{transition-delay:4s}
+.vu #sigfin{transition-delay:.3s}.vu .mention{transition-delay:.9s}.vu .mot{transition-delay:1.5s}.vu .fin{transition-delay:2.1s}
 .mention{color:#c9b27c}
 .mot{font-size:19px;line-height:1.5;margin:26px 0;text-wrap:pretty}
 .fin{display:grid;gap:11px}
@@ -176,10 +174,9 @@ input:checked::after{content:"";position:absolute;left:5px;top:-9px;width:13px;h
 
 <section class="ecran" id="e6">
   <canvas id="ciel" aria-label="Bouquet de fleurs dorées animé"></canvas>
-  <div id="invite"><p>Dernière formalité : lance la musique.</p><button type="button" id="muet">Continuer sans musique</button></div>
+  <div id="invite"><p>Touche ▶</p><button type="button" id="muet">Continuer sans musique</button></div>
   <div id="lecteur"><div id="spotify"></div></div>
   <div id="suite">
-    <div id="nomfin" data-nom></div>
     <canvas id="sigfin" aria-label="Signature"></canvas>
     <p class="mention">Contrat validé, signé en 3 étapes, comme une ministre</p>
     <p class="mot"></p>
@@ -202,7 +199,7 @@ input:checked::after{content:"";position:absolute;left:5px;top:-9px;width:13px;h
 const CONFIG = {
   nom: 'Zoe',                    // le nom complet vient du lien : …/#Prenom-Nom
   auteur: 'Ossama',
-  musique: 'spotify:track:2AX5E86cn9n2dgioZEjirI',   // Golden Brown, The Stranglers
+  musique: 'spotify:track:3hZcerOukHVakD6s6yQZFQ',   // Golden Brown, version instrumentale
   // [titre, texte, annotation au stylo rouge]
   clauses: [
     ['Des enquêtes', 'Ossama s’engage à ne plus stopper les enquêtes de Zoe. Toutes les questions sont recevables.', 'let’s gooo'],
@@ -695,7 +692,7 @@ ciel.onpointerup = ciel.onpointercancel = ciel.onpointerleave = () => { tire = n
 
 const revelation = async () => {
   dens = Math.min(2.5, devicePixelRatio || 1);
-  $('.mot').textContent = `${NOM.split(' ')[0]}, c’est signé. Au programme, choisi par tes soins : ${liste(E.choix.map(i => CONFIG.choix[i][1]))}. Let’s gooo. Et l’article 6 est déjà exécuté : des fleurs pour une botaniste de métier.`;
+  $('.mot').textContent = `C’est signé. Au programme, choisi par tes soins : ${liste(E.choix.map(i => CONFIG.choix[i][1]))}. Let’s gooo. Et l’article 6 est déjà exécuté : des fleurs pour une botaniste de métier.`;
   const s = $('#sigfin'), d = Math.min(3, devicePixelRatio || 1); s.width = 190 * d; s.height = 96 * d;
   const c = s.getContext('2d'); c.scale(d, d); poseSig(c, 6, 6, 178, 84);
   const musique = lanceMusique();          // dans le geste de l'appui sur « Valider »
@@ -757,9 +754,7 @@ const exemplaire = async pour => {
   // Bas de page sombre : bouquet, nom et signature
   const Y = 1172, HB = 516; x.fillStyle = '#000'; x.fillRect(62, Y, W - 124, HB);
   if (prog && dessineBouquet) dessineBouquet(x, 72, Y + 8, 440, HB - 16);
-  x.textAlign = 'center'; const g = x.createLinearGradient(560, 0, 1120, 0); g.addColorStop(0, '#c99a45'); g.addColorStop(.5, '#fff1c6'); g.addColorStop(1, '#dcae57');
-  x.fillStyle = g; police(100, PS); const lw = x.measureText(NOM).width; if (lw > 580) police(100 * 580 / lw, PS); x.fillText(NOM, 845, Y + 118);
-  poseSig(x, 615, Y + 146, 460, 170);
+  x.textAlign = 'center'; poseSig(x, 595, Y + 50, 500, 250);
   x.fillStyle = '#d3bd88'; police(23, SP); x.fillText('Contrat validé, signé en 3 étapes, comme une ministre', 845, Y + 356);
   x.fillStyle = '#f3e6c8'; lignes(`Note de l’élève ${CONFIG.auteur} : ${virgule(score())}/10. Au programme : ${liste(E.choix.map(i => CONFIG.choix[i][1]))}.`, 590).slice(0, 5).forEach((l, k) => x.fillText(l, 845, Y + 396 + k * 27));
   return new Promise(r => c.toBlob(r, 'image/png'));
