@@ -848,8 +848,11 @@ const prepareMusique = () => {
   if (charge) return; charge = true;
   window.onSpotifyIframeApiReady = api => api.createController($('#spotify'), {uri: CONFIG.musique, width: '100%', height: 80}, k => {
     k.addListener('ready', () => { lecteur = k; });
+    let rendu = 0;
     k.addListener('playback_update', e => {
-      enLecture = !e.data.isPaused && e.data.position > 0;
+      const {isPaused, position, duration} = e.data; enLecture = !isPaused && position > 0;
+      if (enLecture) rendu = position;       // en boucle : à la fin on repart du début, mais une pause au doigt est respectée
+      else if (isPaused && rendu && t0 && (!position || position >= duration - 1500)) { rendu = 0; setTimeout(() => { if (t0) k.restart(); }, 400); }
       if (enLecture && E.etape === 6 && !t0 && $('#invite').classList.contains('vu')) demarre();
     });
   });
