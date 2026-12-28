@@ -17,6 +17,7 @@
 html,body{margin:0;min-height:100%;overflow-x:clip}
 body{background:var(--papier);color:var(--encre);font:17px/1.5 Spectral,Georgia,serif;overflow-x:clip}
 body.nuit{background:#000;color:#f3e6c8}
+:root{font-optical-sizing:none}
 h1,h2,h3{font-family:"Bodoni Moda",Didot,"Times New Roman",serif;line-height:1.06;margin:0;font-weight:500;text-wrap:balance}
 h1{font-size:clamp(36px,10.4vw,58px)}
 h2{font-size:clamp(31px,8.6vw,44px)}
@@ -44,7 +45,7 @@ button{font:600 17px/1.2 Spectral,Georgia,serif;color:inherit;cursor:pointer;tou
 /* 1. Couverture */
 #e1{text-align:center;position:relative;overflow-x:clip}
 #rosace{display:block;width:min(88vw,43svh);margin:-22px auto 6px;color:var(--or)}
-#rosace .ini{font:84px "Pinyon Script",cursive;fill:var(--encre)}
+#rosace .ini{font:58px "Pinyon Script",cursive;fill:var(--encre)}
 #e1 h1{position:relative}
 #e1 .entre{font-size:19px;margin-top:12px}
 #e1 .entre b{font:400 38px/1.1 "Pinyon Script",cursive;display:block;margin-top:4px;color:var(--or)}
@@ -272,7 +273,7 @@ const rosace = () => {                     // guilloche façon papier officiel
     s += `<path d="${d}Z" fill="none" stroke="currentColor" stroke-width=".55" opacity=".8"/>`;
   }
   return s + '<circle r="74" fill="#f5ecd6" stroke="currentColor"/><circle r="69" fill="none" stroke="currentColor" stroke-width=".6"/>'
-    + `<text class="ini" text-anchor="middle" y="28">${CONFIG.auteur[0]} &amp; ${NOM[0]}</text>`;
+    + `<text class="ini" text-anchor="middle" y="20">${CONFIG.auteur[0]} &amp; ${NOM[0]}</text>`;
 };
 $('#rosace').innerHTML = rosace();
 const tampon = `<svg class="tampon frappe" viewBox="0 0 200 200" role="img" aria-label="Tampon humoristique">
@@ -599,8 +600,9 @@ const lettres = () => {                    // transforme le nom en nuage de poin
 };
 const prepareGL = async () => {
   if (prog) return true;
-  gl = ciel.getContext('webgl', {alpha: false, antialias: false, depth: false}); if (!gl) return false;
+  gl = ciel.getContext('webgl', {alpha: false, antialias: false, depth: false});
   try { await Promise.race([document.fonts.load('220px "Pinyon Script"', NOM), new Promise(r => setTimeout(r, 2500))]); } catch {}
+  if (!gl) { D2 = construit(lettres()); dens = Math.min(dens, 1.25); prog = '2d'; return true; }
   const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; };
   const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS.replace('mediump', 'highp'))); gl.linkProgram(p); gl.useProgram(p);
   const data = construit(lettres()); total = data.length / 14;
@@ -609,16 +611,54 @@ const prepareGL = async () => {
   for (const n of ['T', 'P', 'S', 'Y', 'H', 'R', 'C']) U[n] = gl.getUniformLocation(p, n);
   gl.enable(gl.BLEND); prog = p; return true;
 };
+let D2 = null, img = null;
+const dessine2D = (T, P, V, Y, ordre) => {   // dessin de secours, sans carte graphique : mêmes calculs que VS
+  const c = ciel.getContext('2d'), {w, h, S, C} = V, {sin, cos, exp, max, min, abs, ceil} = Math, tau = 6.283;
+  if (!img || img.width !== w || img.height !== h) img = c.createImageData(w, h);
+  const px = img.data; new Uint32Array(px.buffer).fill(0xff000000);
+  for (const g of ordre) for (let i = g.s * 14, fin = (g.s + g.n) * 14; i < fin; i += 14) {
+    const age = P - D2[i + 10]; if (age < 0) continue;
+    const k = D2[i + 13], ph = D2[i + 12], f = tau * ph, e = 1 - (1 - min(1, age / D2[i + 11])) ** 3, bx = D2[i + 3], by = D2[i + 4], bz = D2[i + 5];
+    let x = D2[i] + (bx - D2[i]) * e, y = D2[i + 1] + (by - D2[i + 1]) * e, z = D2[i + 2] + (bz - D2[i + 2]) * e;
+    if (k === 1) { const a = T * .22 + f; x = D2[i] + (bx * cos(a) - by * sin(a)) * e + sin(T * .4 + f) * .05; y = D2[i + 1] + (bx * sin(a) + by * cos(a)) * e + cos(T * .5 + f) * .06; z = D2[i + 2]; }
+    if (k === 2) {
+      const a = .25 + 1.05 * abs(sin(T * 5.5 + f)), t = .35 * sin(T * .35 + f), ox = bx * cos(a);
+      x = D2[i] + (ox * cos(t) - by * sin(t)) * e + sin(T * .45 + f) * .2 + sin(f) * 1.5 * (1 - e); y = D2[i + 1] + (ox * sin(t) + by * cos(t)) * e + cos(T * .6 + f * 2) * .14 + 1.3 * (1 - e); z = D2[i + 2] + abs(bx) * sin(a) * e + sin(T * .3 + f) * .2;
+    }
+    if (k === 3) { x = bx + sin(T * .3 + f * 3) * .09; y = (by + T * (.02 + .05 * ph) + 3) % 6 - 3; z = bz; }
+    const up = max(0, min(1, (y + .75) / 2.4)), r = k === 4 ? Y * .25 : Y;
+    if (!k || k === 5) { const q = 1 + .013 * sin(T * 1.1) * up; x = x * q + sin(T * .55) * .03 * up * up; y *= q; z *= q; }
+    const X = x * cos(r) + z * sin(r); z = z * cos(r) - x * sin(r);
+    const s = S / (1 - z * .15), u = w / 2 + X * s, v = C - y * s;
+    if (k === 5) {                            // cache sombre derrière une fleur ou le nom
+      const R = D2[i + 9] * s * e;
+      for (let j = max(0, ceil(v - R)); j < min(h, v + R); j++) for (let l = max(0, ceil(u - R)); l < min(w, u + R); l++) {
+        const d = ((l - u) ** 2 + (j - v) ** 2) / R / R; if (d >= 1) continue;
+        const o = 1 - .93 * min(1, (1 - d) / .55), n = (j * w + l) * 4; px[n] *= o; px[n + 1] *= o; px[n + 2] *= o;
+      }
+      continue;
+    }
+    const ec = 2.2 * exp(-age * 2.6), prof = k ? 1 : .38 + .62 * max(0, min(1, (z + .9) / 1.6)), m = min(.8, ec * .4);
+    const lum = (.78 + .22 * sin(T * (1.5 + ph * 3) + f * 7) + 1.6 * max(0, sin(T * (.5 + ph) + f * 9)) ** 40 + ec * .5) * prof * min(1, age * 5) * 330;
+    const R = max(1, D2[i + 9] * s / 300 * (1 + ec * .5)), cr = (D2[i + 6] * (1 - m) + m) * lum, cg = (D2[i + 7] * (1 - m) + m * .95) * lum, cb = (D2[i + 8] * (1 - m) + m * .8) * lum;
+    for (let j = max(0, ceil(v - R)); j < min(h, v + R); j++) for (let l = max(0, ceil(u - R)); l < min(w, u + R); l++) {
+      const d = 1 - ((l - u) ** 2 + (j - v) ** 2) / R / R; if (d <= 0) continue;
+      const n = (j * w + l) * 4; px[n] += cr * d; px[n + 1] += cg * d; px[n + 2] += cb * d;
+    }
+  }
+  c.putImageData(img, 0, 0);
+};
 const vue = () => { const w = ciel.width, h = ciel.height, S = Math.min(w / 2.72, h * .715 / 3.5); return {w, h, S, C: h * .035 + S * 1.8}; };
 const dessine = (T, P) => {
   const larg = ciel.clientWidth, haut = ciel.clientHeight, w = Math.round(larg * dens), h = Math.round(haut * dens);
   if (ciel.width !== w || ciel.height !== h) { ciel.width = w; ciel.height = h; }
   const V = vue(), Y = .3 * Math.sin(T * .28) + lacet;
+  const prof = g => g.z[1] * Math.cos(Y) - g.z[0] * Math.sin(Y), i0 = groupes.findIndex(g => g.z), i1 = groupes.findLastIndex(g => g.z) + 1;
+  const ordre = [...groupes.slice(0, i0), ...groupes.slice(i0, i1).sort((a, b) => prof(a) - prof(b)), ...groupes.slice(i1)];
+  if (!gl) return dessine2D(T, P, V, Y, ordre);
   gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
   gl.uniform1f(U.T, T); gl.uniform1f(U.P, P); gl.uniform1f(U.S, V.S); gl.uniform1f(U.Y, Y); gl.uniform2f(U.R, w, h); gl.uniform1f(U.C, V.C); gl.uniform1f(U.H, 1);
   const lum = () => gl.blendFunc(gl.ONE, gl.ONE), ombre = () => gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
-  const prof = g => g.z[1] * Math.cos(Y) - g.z[0] * Math.sin(Y), i0 = groupes.findIndex(g => g.z), i1 = groupes.findLastIndex(g => g.z) + 1;
-  const ordre = [...groupes.slice(0, i0), ...groupes.slice(i0, i1).sort((a, b) => prof(a) - prof(b)), ...groupes.slice(i1)];
   for (const g of ordre) {
     const o = g.cache ? g.n : g.z || g === groupes[i1] ? 1 : 0;
     if (o) { ombre(); gl.drawArrays(gl.POINTS, g.s, o); }
@@ -632,7 +672,7 @@ const image = ms => {
   const dt = ms - avant; avant = ms;
   if (scrollY > innerHeight || document.hidden) return;
   if (dt > 30 && dt < 200) lents++; else if (lents) lents -= .5;     // téléphone à la peine : on allège
-  if (lents > 40) { lents = 0; if (bloom) bloom = false; else if (dens > 1.4) dens *= .8; }
+  if (lents > 40) { lents = 0; if (bloom) bloom = false; else if (dens > (gl ? 1.4 : .7)) dens *= .8; }
   if (!tire) { lacet += elan; elan *= .95; lacet *= .985; }
   if (!prog) return;
   const P = t0 ? (ms - t0) / 1000 : 0;
