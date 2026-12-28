@@ -120,10 +120,10 @@ input:checked::after{content:"";position:absolute;left:5px;top:-9px;width:13px;h
 .fin{display:grid;gap:11px}
 .fin button{min-height:54px;border-radius:4px;border:1.5px solid #a07c36;background:none;color:#f6e3b4}
 .fin button:first-child{background:#e2bd6c;border-color:#e2bd6c;color:#1a1305}
-#place{height:80px;margin-top:26px}
-#lecteur{position:absolute;left:50%;width:min(420px,calc(100% - 40px));height:80px;transform:translateX(-50%);opacity:0;transition:opacity .8s;z-index:2}
+#place{height:200px;margin-top:26px}
+#lecteur{position:absolute;left:50%;width:min(356px,calc(100% - 40px));height:200px;border-radius:10px;overflow:hidden;transform:translateX(-50%);opacity:0;transition:opacity .8s;z-index:2}
 #lecteur.vu{opacity:1}
-#lecteur.attente{position:fixed;top:46svh;opacity:1}
+#lecteur.attente{position:fixed;top:40svh;opacity:1}
 #invite{position:fixed;inset:0;display:grid;align-content:space-between;justify-items:center;text-align:center;padding:27svh 28px 16svh;opacity:0;pointer-events:none;transition:opacity .6s;z-index:1}
 #invite.vu{opacity:1;pointer-events:auto}
 #invite p{font:500 29px/1.2 "Bodoni Moda",Didot,serif;color:#f7e4b2;max-width:15em}
@@ -177,7 +177,7 @@ input:checked::after{content:"";position:absolute;left:5px;top:-9px;width:13px;h
 <section class="ecran" id="e6">
   <canvas id="ciel" aria-label="Bouquet de fleurs dorées animé"></canvas>
   <div id="invite"><p>Touche ▶</p><button type="button" id="muet">Continuer sans musique</button></div>
-  <div id="lecteur"><div id="spotify"></div></div>
+  <div id="lecteur"><div id="video"></div></div>
   <div id="suite">
     <div id="indice" aria-live="polite"><small></small><h3></h3><p></p></div>
     <canvas id="sigfin" aria-label="Signature"></canvas>
@@ -202,7 +202,7 @@ input:checked::after{content:"";position:absolute;left:5px;top:-9px;width:13px;h
 const CONFIG = {
   nom: 'Zoe',                    // le nom complet vient du lien : …/#Prenom-Nom
   auteur: 'Ossama',
-  musique: 'spotify:track:1MmzzmdOdwCX7goSrzF1Tv',   // GOLDEN BROWN SLOWED, JoJo Melodies
+  musique: 's-8dO0Gkvp0',        // vidéo YouTube : WHITE FANTASY GOLDEN BROWN, SLOWED
   // [titre, texte, annotation au stylo rouge]
   clauses: [
     ['Des enquêtes', 'Ossama s’engage à ne plus stopper les enquêtes de Zoe. Toutes les questions sont recevables.', 'let’s gooo'],
@@ -842,21 +842,23 @@ const revelation = async () => {
 };
 $('#muet').onclick = demarre;
 
-/* ============ MUSIQUE : lecteur officiel Spotify ============ */
+/* ============ MUSIQUE : lecteur officiel YouTube, en boucle ============ */
 let lecteur = null, charge = false, enLecture = false;
 const prepareMusique = () => {
   if (charge) return; charge = true;
-  window.onSpotifyIframeApiReady = api => api.createController($('#spotify'), {uri: CONFIG.musique, width: '100%', height: 80}, k => {
-    k.addListener('ready', () => { lecteur = k; });
-    let rendu = 0;
-    k.addListener('playback_update', e => {
-      const {isPaused, position, duration} = e.data; enLecture = !isPaused && position > 0;
-      if (enLecture) rendu = position;       // en boucle : à la fin on repart du début, mais une pause au doigt est respectée
-      else if (isPaused && rendu && t0 && (!position || position >= duration - 1500)) { rendu = 0; setTimeout(() => { if (t0) k.restart(); }, 400); }
-      if (enLecture && E.etape === 6 && !t0 && $('#invite').classList.contains('vu')) demarre();
-    });
-  });
-  const s = document.createElement('script'); s.src = 'https://open.spotify.com/embed/iframe-api/v1'; s.async = true; document.head.append(s);
+  const attend = () => E.etape === 6 && !t0 && $('#invite').classList.contains('vu');
+  window.onYouTubeIframeAPIReady = () => {
+    const y = new YT.Player('video', {width: '100%', height: 200, videoId: CONFIG.musique, playerVars: {playsinline: 1, loop: 1, playlist: CONFIG.musique, rel: 0}, events: {
+      onReady: () => { lecteur = {play: () => y.playVideo(), pause: () => y.pauseVideo(), restart: () => { y.seekTo(0, true); y.playVideo(); }}; },
+      onStateChange: e => {
+        enLecture = e.data === 1;
+        if (e.data === 0 && t0) lecteur.restart();
+        if (enLecture && attend()) demarre();
+      },
+      onError: () => { lecteur = null; if (attend()) demarre(); }
+    }});
+  };
+  const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.async = true; document.head.append(s);
 };
 const lanceMusique = () => new Promise(fin => {
   try { lecteur?.play(); } catch {}
