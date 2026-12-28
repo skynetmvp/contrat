@@ -106,10 +106,12 @@ input:checked::after{content:"";position:absolute;left:5px;top:-9px;width:13px;h
 #e6{max-width:none;padding:0;position:relative;overflow:hidden}
 #e6.actif{animation:rideau 1.1s cubic-bezier(.6,0,.2,1) both}
 @keyframes rideau{from{clip-path:circle(0 at 50vw 94svh)}to{clip-path:circle(150vmax at 50vw 94svh)}}
-#ciel{position:absolute;top:0;left:0;width:100%;height:100svh;touch-action:pan-y}
-#suite{position:relative;padding:74svh 24px calc(40px + env(safe-area-inset-bottom));max-width:560px;margin:auto;text-align:center;pointer-events:none}
+#ciel{position:absolute;top:0;left:0;width:100%;height:100svh;touch-action:none;cursor:grab}
+#indice{min-height:142px}#indice small{color:#c9b27c;font-size:15px}#indice h3{font-size:27px;font-weight:500;color:#f7e4b2;margin:3px 0 6px}
+#indice.neuf>*{animation:entre .5s ease both}
+#suite{position:relative;padding:76svh 24px calc(40px + env(safe-area-inset-bottom));max-width:560px;margin:auto;text-align:center;pointer-events:none}
 #suite>*{opacity:0;transition:opacity 1.2s}
-#suite.vu{pointer-events:auto}
+#suite.vu>*{pointer-events:auto}
 #suite.vu>*{opacity:1}
 #sigfin{width:190px;height:96px;margin:2px auto 0;display:block}
 .vu #sigfin{transition-delay:.3s}.vu .mention{transition-delay:.9s}.vu .mot{transition-delay:1.5s}.vu .fin{transition-delay:2.1s}
@@ -177,6 +179,7 @@ input:checked::after{content:"";position:absolute;left:5px;top:-9px;width:13px;h
   <div id="invite"><p>Touche ▶</p><button type="button" id="muet">Continuer sans musique</button></div>
   <div id="lecteur"><div id="spotify"></div></div>
   <div id="suite">
+    <div id="indice" aria-live="polite"><small></small><h3></h3><p></p></div>
     <canvas id="sigfin" aria-label="Signature"></canvas>
     <p class="mention">Contrat validé, signé en 3 étapes, comme une ministre</p>
     <p class="mot"></p>
@@ -239,13 +242,30 @@ const CONFIG = {
     ['Discussion philosophique', 'une discussion philosophique'],
     ['Vacances au bassin d’Arcachon', 'des vacances au bassin d’Arcachon']
   ],
+  // Indices cachés sur le bouquet : [dessin, titre, texte]. Les dessins sont dans ICONES ; sinon le mot est écrit tel quel.
+  indices: [
+    ['chat', 'Le chat', 'Celui de tes stories à la une. Il a même son article à lui, le 7.'],
+    ['h2o', 'H2O', 'Ton nom sur Spotify. Jeu de mots scientifique validé.'],
+    ['techno', 'La playlist techno', 'De la plus douce à la plus tech. « Trop bien j’ai un partenaire de tech. »'],
+    ['falaise', 'La folle des falaises', '« Tu vois la folle qui escalade des falaises pour aller choper des cailloux et des plantes ? C’est moi. »'],
+    ['haltere', 'Team 6 h du matin', 'Parce qu’attendre devant une machine, jamais.'],
+    ['loupe', 'Les enquêtes', 'Tu en mènes une en ce moment même. Et je ne la stoppe pas.'],
+    ['11/10', 'Le barème', 'Points, bonus, coefficients. Le 11/10 existe, la prof l’a dit.'],
+    ['lune', '2 h du matin', 'L’heure des grandes discussions philosophiques. Tu en es la pro.'],
+    ['notredame', 'Notre-Dame et les quais', 'La balade dans le 5e. Une très bonne idée, d’après toi.'],
+    ['vague', 'Le bassin d’Arcachon', 'Ce sera pour les vacances.'],
+    ['toque', 'Le chef personnel', 'Un « potentiel avenir », c’est toi qui l’as dit. Voir l’article 8.'],
+    ['sourire', 'Les sous-titres', '« Je peux rien cacher de ce que je pense, mon visage fait les sous-titres. »']
+  ],
+  // [titre au départ, consigne, titre à la fin, message quand tout est trouvé]
+  enquete: ['À toi d’enquêter', 'Tourne le bouquet du doigt et touche les médaillons : ils viennent de nos conversations.', '11/10', 'Tous les détails sont retrouvés. C’est bien ton langage, l’attention aux détails.'],
   temps: ['Premier temps : à toi.', 'Et de un. Deuxième temps.', 'Et de deux. Encore un.', 'Signature de ministre confirmée.']
 };
 
 /* ============ OUTILS ET SAUVEGARDE ============ */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const CLE = 'contrat-validation';
-let E = {etape: 1, lu: [], bonus: 0, choix: [], traits: [], signe: false};
+let E = {etape: 1, lu: [], bonus: 0, choix: [], traits: [], signe: false, indices: []};
 try { E = {...E, ...JSON.parse(localStorage.getItem(CLE) || '{}')}; } catch {}
 const garde = () => { try { localStorage.setItem(CLE, JSON.stringify(E)); } catch {} };
 const lien = (() => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } })()
@@ -425,24 +445,27 @@ const poseSig = (c, x, y, w, h, teintes) => {      // signature recadrée dans u
 // Chaque point : départ a, arrivée b, couleur + taille, puis [naissance, durée, phase, type].
 // Types : 0 structure, 1 flocon, 2 papillon, 3 poussière, 4 nom, 5 cache sombre.
 const ciel = $('#ciel');
-let gl, prog, U = {}, groupes = [], total = 0, t0 = 0, joue = 0, lacet = 0, elan = 0, bloom = true, dens = 2, lents = 0;
+let gl, prog, U = {}, groupes = [], total = 0, t0 = 0, joue = 0, bloom = true, dens = 2, lents = 0;
 const FIN = 13.4;
-const VS = `attribute vec3 a,b;attribute vec4 c,d;uniform float T,P,S,Y,H;uniform vec2 R;uniform float C;varying vec4 v;varying float m;
-void main(){float k=d.w,age=P-d.x,e=1.-pow(1.-clamp(age/d.y,0.,1.),3.),f0=6.283*d.z;vec3 q=mix(a,b,e);
+const VS = `attribute vec3 a,b;attribute vec4 c,d;uniform float T,P,S,Y,H,X,B,G,E,C;uniform vec2 R;uniform vec3 F;varying vec4 v;varying float m;
+void main(){float k=d.w,age=P-d.x,e=1.-pow(1.-clamp(age/d.y,0.,1.),3.),f0=6.283*d.z,noir=step(4.5,k)*step(k,6.5);vec3 q=mix(a,b,e),o=vec3(0.);
 if(k>.5&&k<1.5){float g=T*.22+f0;q=a+vec3(b.x*cos(g)-b.y*sin(g),b.x*sin(g)+b.y*cos(g),b.z)*e+vec3(sin(T*.4+f0)*.05,cos(T*.5+f0)*.06,0.);}
-if(k>1.5&&k<2.5){float w=.25+1.05*abs(sin(T*5.5+f0)),h=.35*sin(T*.35+f0);vec3 o=vec3(b.x*cos(w),b.y,abs(b.x)*sin(w));o.xy=vec2(o.x*cos(h)-o.y*sin(h),o.x*sin(h)+o.y*cos(h));
-q=a+o*e+vec3(sin(T*.45+f0)*.2,cos(T*.6+f0*2.)*.14,sin(T*.3+f0)*.2)+vec3(sin(f0)*1.5,1.3,0.)*(1.-e);}
+if(k>1.5&&k<2.5){float w=.25+1.05*abs(sin(T*5.5+f0)),h=.35*sin(T*.35+f0);vec3 p=vec3(b.x*cos(w),b.y,abs(b.x)*sin(w));p.xy=vec2(p.x*cos(h)-p.y*sin(h),p.x*sin(h)+p.y*cos(h));
+q=a+p*e+vec3(sin(T*.45+f0)*.2,cos(T*.6+f0*2.)*.14,sin(T*.3+f0)*.2)+vec3(sin(f0)*1.5,1.3,0.)*(1.-e);}
 if(k>2.5&&k<3.5){q=b;q.y=mod(b.y+T*(.02+.05*d.z)+3.,6.)-3.;q.x+=sin(T*.3+f0*3.)*.09;}
+if(k>6.5){float w=.55*sin(T*.9+f0);q=a;o=vec3(b.x*cos(w)+b.z*sin(w),b.y,b.z*cos(w)-b.x*sin(w))*e*E;}
 float up=clamp((q.y+.75)/2.4,0.,1.);if(k<.5||k>4.5){q*=1.+.013*sin(T*1.1)*up;q.x+=sin(T*.55)*.03*up*up;}
-float y=k>3.5&&k<4.5?Y*.25:Y;q=vec3(q.x*cos(y)+q.z*sin(y),q.y,q.z*cos(y)-q.x*sin(y));
-float z=1./(1.-q.z*.15),s=S*z;gl_Position=vec4(q.x*s/R.x*2.,1.-(C-q.y*s)/R.y*2.,0.,1.);
-if(age<0.)gl_Position=vec4(9.);
-float eclat=2.2*exp(-max(age,0.)*2.6),tw=.78+.22*sin(T*(1.5+d.z*3.)+f0*7.)+1.6*pow(max(0.,sin(T*(.5+d.z)+f0*9.)),40.);
-float prof=k<.5?mix(.38,1.,smoothstep(-.9,.7,q.z)):1.;
-v=vec4(mix(c.rgb,vec3(1.,.95,.8),min(.8,eclat*.4))*(tw+eclat*.5)*prof*smoothstep(0.,.2,age),1.);m=k;
-float px=c.w*S/150.*z*(1.+eclat*.5);if(k>4.5)gl_PointSize=c.w*s*2.*e;else{gl_PointSize=max(px,1.4)*H;if(px<1.4)v.rgb*=.4+.6*px/1.4;}}`;
+if(noir<.5){vec3 r=fract(sin(vec3(d.z*91.7+b.y*7.,d.z*47.3+b.x*13.,d.z*71.1+b.z*17.))*437.5)-.5;q+=(normalize(q+vec3(0.,-.2,.01))*.8+r*1.7)*B;}
+float nom=step(3.5,k)*step(k,4.5)+step(5.5,k)*step(k,6.5),y=mix(Y,.16*sin(Y),nom),x=mix(X,X*.2,nom);
+q=vec3(q.x*cos(y)+q.z*sin(y),q.y-.2,q.z*cos(y)-q.x*sin(y));q=vec3(q.x,.2+q.y*cos(x)-q.z*sin(x),q.y*sin(x)+q.z*cos(x))+o;
+float z=1./(1.-q.z*.2);vec2 t=q.xy*z-F.xy;float g=exp(-dot(t,t)*8.)*F.z*(1.-noir);q.xy+=t*g*.6;q.z+=abs(g)*.16;z=1./(1.-q.z*.2);
+float s=S*z;gl_Position=vec4(q.x*s/R.x*2.,1.-(C-q.y*s)/R.y*2.,0.,1.);if(age<0.)gl_Position=vec4(9.);
+float eclat=2.2*exp(-max(age,0.)*2.6)+abs(g)*.6,tw=.78+.22*sin(T*(1.5+d.z*3.)+f0*7.)+1.6*pow(max(0.,sin(T*(.5+d.z)+f0*9.)),40.);
+float prof=(k<.5||k>6.5)?mix(.3,1.,smoothstep(-.9,.7,q.z)):1.;
+v=vec4(mix(c.rgb,vec3(1.,.95,.8),min(.8,eclat*.4))*(tw+eclat*.5)*prof*G*smoothstep(0.,.2,age),1.);m=noir;
+float px=c.w*S/150.*z*(1.+eclat*.5);if(noir>.5)gl_PointSize=c.w*s*2.*e*E;else{gl_PointSize=max(px,1.4)*H;if(px<1.4)v.rgb*=.4+.6*px/1.4;}}`;
 const FS = `precision mediump float;varying vec4 v;varying float m;uniform float H;void main(){vec2 u=gl_PointCoord-.5;float r=dot(u,u)*4.;if(r>1.)discard;
-if(m>4.5){gl_FragColor=vec4(0.,0.,0.,.93*smoothstep(1.,.45,r));return;}float q=1.-r;gl_FragColor=vec4(v.rgb*(H>1.?q*q*.05:q*q*(1.+.5*q)),1.);}`;
+if(m>.5){gl_FragColor=vec4(0.,0.,0.,.93*smoothstep(1.,.45,r));return;}float q=1.-r;gl_FragColor=vec4(v.rgb*(H>1.?q*q*.05:q*q*(1.+.5*q)),1.);}`;
 
 let graine = 7;
 const al = (a = 0, b = 1) => { graine = (graine * 16807) % 2147483647; return a + (b - a) * graine / 2147483647; };
@@ -470,7 +493,7 @@ const construit = nomPts => {
       const p = [r * Math.cos(an), -.8 - (.78 + .03 * Math.sin(an * 12)) * h, r * Math.sin(an)];
       pt([p[0], -1.6, p[2]], p, j > 28 ? teinte(OR, .7) : teinte(CUIVRE, .34), 1.4, .3 + (1 - h) * .9 + al(0, .12), .5);
     }
-  });
+  }, {z: [0, 0]});
 
   // Un pétale en coordonnées de fleur (axe z vers l'extérieur)
   const petale = (u, w, lg, incl, larg, tour, bombe) => {
@@ -501,13 +524,15 @@ const construit = nomPts => {
         pt(c, [c[0] + p[0], c[1] + p[1], c[2] + p[2]], teinte(OR, bord ? .6 : .2), bord ? 1.7 : 1.2, ne + u * .03, 1);
       }
     }
-  });
+  }, {z: [0, -.01]});
 
   // Les roses : [x, y, z, rayon, couleur]
   const roses = [[0, .33, .66, .5, IVOIRE], [-.6, .5, .44, .41, OR], [.61, .53, .46, .41, ROSE], [-.3, .96, .52, .41, ROSE], [.33, .98, .5, .42, OR],
-    [.01, 1.36, .18, .38, IVOIRE], [-.75, 1.0, .06, .36, IVOIRE], [.77, 1.03, .04, .36, IVOIRE], [-.45, 1.42, -.1, .32, OR], [.47, 1.43, -.1, .32, OR], [.03, .8, .74, .28, OR]];
+    [.01, 1.36, .18, .38, IVOIRE], [-.75, 1.0, .06, .36, IVOIRE], [.77, 1.03, .04, .36, IVOIRE], [-.45, 1.42, -.1, .32, OR], [.47, 1.43, -.1, .32, OR], [.03, .8, .74, .28, OR],
+    [0, .5, -.6, .43, OR], [-.56, .6, -.45, .38, IVOIRE], [.57, .62, -.45, .38, ROSE], [-.3, 1.03, -.52, .38, OR], [.34, 1.05, -.5, .38, IVOIRE], [-.96, .6, -.05, .3, ROSE], [.96, .62, -.05, .3, OR]];
   roses.forEach(([x, y, z, R, coul], f) => groupe(() => {
-    const c = [x, y, z], n = [x * .62, (y - .6) * .6 + .1, .72 + z * .3], ne = 4.1 + f * .47;
+    const c = [x, y, z], n = [x * .62, (y - .6) * .6 + .1, .72 + z * .3], ne = f < 11 ? 4.1 + f * .47 : 4.8 + (f - 11) * .5;
+    if (z < -.3) { n[0] = x; n[2] = z * 1.4; }        // roses du dos, tournées vers l'arrière
     pt(c, [x + n[0] * .03, y + n[1] * .03, z], [0, 0, 0], R * 1.02, ne + .5, 2.2, 5);
     for (let k = 0; k < 23; k++) {
       const g = k / 22, tour = k * 2.39996 + f, lg = R * (.3 + .82 * g ** .8), incl = .2 + 1.2 * g ** .75, larg = R * (.13 + .32 * g), coeur = 1 - g;
@@ -521,7 +546,19 @@ const construit = nomPts => {
       for (let i = 0; i <= nb; i++) { const u = .06 + .94 * Math.sin(i / nb * 1.5708); pose(u, 1, true); pose(u, -1, true); }
     }
     for (let i = 0; i < 46; i++) { const a = i * 2.4, r = R * .013 * Math.sqrt(i) * 1.6; pt(c, oriente([r * Math.cos(a), r * Math.sin(a), R * .3], c, n), [1, .9, .7], 1.9, ne + .7, 1.2); }
-  }, {z: [x, z]}));
+  }, {z: [x, z], o: 1, axe: z < -.3 ? [x, 0, z * 1.4] : [x * .62, 0, .72 + z * .3]}));
+
+  // Médaillons cachés tout autour : un par indice de CONFIG.indices
+  medailles = CONFIG.indices.map(([ic], i) => {
+    const y = [.62, 1.25, -.98, .95, 1.62, .4, -1.22, 1.1, .7, -.8, 1.45, .5][i % 12], an = 1.2 + i * 2.39996, r = y < 0 ? .72 : 1.13 - .42 * Math.max(0, y - .75) ** 1.3;
+    return {i, c: [r * Math.cos(an), y, r * Math.sin(an)], an, gros: 1};
+  });
+  medailles.forEach(({i, c}) => groupe(() => {
+    const R = .165, ne = 8.6 + i * .26, ph = al();
+    pt(c, c, [0, 0, 0], R * 1.15, ne, .8, 5);
+    for (let k = 0; k < 96; k++) for (const [r, z] of [[1, .02], [1, -.02], [.9, .025]]) { const a = k / 96 * 6.2832; pt(c, [R * r * Math.cos(a), R * r * Math.sin(a), z], teinte(OR, r < 1 ? .5 : .85), 1.5, ne, 1.2, 7, ph); }
+    for (const [x, y, bord] of icone(CONFIG.indices[i][0])) for (const z of [-.014, .014]) pt(c, [x * R * 1.3, y * R * 1.3, z], teinte(IVOIRE, bord ? .62 : .3), 1.3, ne + .3, 1, 7, ph);
+  }, {z: [c[0], c[2]], o: 1, med: i}));
 
   // Grand nœud : quatre boucles, deux pans, un cœur
   groupe(() => {
@@ -539,7 +576,7 @@ const construit = nomPts => {
       pt([0, NY, .25], [X(s) + v * la * lg * .01 / n, NY - lg * s + v * la * dX / n, .3 + .06 * Math.sin(s * 6)], teinte(OR, bord ? 1 : .33 + .2 * Math.sin(s * 7 + 1)), bord ? 2 : 1.6, ne + s * 1.1, .4);
     }
     for (let i = 0; i < 420; i++) { const a = i * 2.39996, r = Math.sqrt(i / 420); pt([0, NY, .3], [.1 * r * Math.cos(a), NY + .085 * r * Math.sin(a), .36 + .05 * (1 - r)], teinte(IVOIRE, .75), 1.9, 2.5 + r * .3, .5); }
-  });
+  }, {z: [0, .3], o: 1});
 
   // Fil de perles qui s'enroule autour du bouquet, avec ses flocons
   const fil = s => { const a = -2.2 + s * 13.2, r = .72 + .5 * Math.sin(Math.PI * Math.min(1, s * 1.08)) ** .7; return [r * Math.cos(a), -1.42 + 3.05 * s + .06 * Math.sin(a * 3), r * Math.sin(a) * .9]; };
@@ -573,12 +610,36 @@ const construit = nomPts => {
 
   // Le nom, écrit en travers du bouquet
   groupe(() => {
-    for (const [x, , f] of nomPts.cache) pt([x, NOMY, 1], [x, NOMY, 1], [0, 0, 0], .2, 10.6 + f * 2.2, .5, 5);
-  }, {cache: true});
+    for (const [x, , f] of nomPts.cache) pt([x, NOMY, .85], [x, NOMY, .85], [0, 0, 0], .2, 10.6 + f * 2.2, .5, 6);
+  }, {o: nomPts.cache.length});
   groupe(() => {
-    for (const [x, y, f, bord] of nomPts.pts) pt([x + al(-.25, .25), y - al(.1, .5), 1.1], [x + al(-.003, .003), y + al(-.003, .003), 1], bord ? [1, .74, .36] : [1, .8, .5], bord ? 1.65 : 1.4, 10.8 + f * 2.2 + al(0, .08), .55, 4);
+    for (const [x, y, f, bord] of nomPts.pts) pt([x + al(-.25, .25), y - al(.1, .5), .95], [x + al(-.003, .003), y + al(-.003, .003), .85], bord ? [1, .74, .36] : [1, .8, .5], bord ? 1.65 : 1.4, 10.8 + f * 2.2 + al(0, .08), .55, 4);
   });
   return new Float32Array(D);
+};
+// Dessins des médaillons, dans une case de 100 x 100 : un tracé SVG ou un texte
+const rond = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
+const ICONES = {
+  chat: 'M20 45L22 14L42 27Q50 25 58 27L78 14L80 45Q82 84 50 86Q18 84 20 45ZM37 47v7M63 47v7M45 64L50 69L55 64M4 56L22 60M4 74L22 70M96 56L78 60M96 74L78 70',
+  h2o: rond(50, 36, 19) + rond(20, 74, 12) + rond(80, 74, 12) + 'M37 51L29 64M63 51L71 64',
+  techno: 'M12 40v20M27 26v48M42 10v80M57 30v40M72 18v64M87 40v20',
+  falaise: 'M4 86L36 18L51 50L64 30L96 86ZM25 42L36 51L45 38',
+  haltere: 'M32 50H68M28 24v52M15 34v32M72 24v52M85 34v32',
+  loupe: rond(41, 41, 29) + 'M62 62L92 92',
+  lune: 'M58 10A42 42 0 1 0 90 66A36 36 0 0 1 58 10ZM78 18v18M69 27h18',
+  notredame: 'M16 92V16H40V92M60 92V16H84V92M40 42H60M16 42H40M60 42H84M28 22v12M72 22v12M42 92V80Q50 68 58 80V92' + rond(50, 57, 7),
+  vague: 'M6 32Q17 14 28 32T50 32T72 32T94 32M6 54Q17 36 28 54T50 54T72 54T94 54M6 76Q17 58 28 76T50 76T72 76T94 76',
+  toque: 'M27 88H73V60Q93 54 87 34Q78 18 63 26Q50 6 37 26Q22 18 13 34Q7 54 27 60ZM27 74H73',
+  sourire: rond(50, 50, 42) + 'M35 36v9M65 36v9M28 58Q50 84 72 58'
+};
+const icone = nom => {
+  const N = 160, c = document.createElement('canvas'), x = c.getContext('2d', {willReadFrequently: true}), P = []; c.width = c.height = N;
+  x.fillStyle = x.strokeStyle = '#fff';
+  if (ICONES[nom]) { x.scale(N / 100, N / 100); x.lineWidth = 5; x.lineCap = x.lineJoin = 'round'; x.stroke(new Path2D(ICONES[nom])); }
+  else { x.font = '600 60px Spectral,Georgia,serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(nom, N / 2, N / 2 + 4, N); }
+  const d = x.getImageData(0, 0, N, N).data, on = (i, j) => i >= 0 && j >= 0 && i < N && j < N && d[(j * N + i) * 4 + 3] > 120;
+  for (let j = 1; j < N; j += 4) for (let i = 1; i < N; i += 4) if (on(i, j)) P.push([i / N - .5, .5 - j / N, !(on(i - 4, j) && on(i + 4, j) && on(i, j - 4) && on(i, j + 4))]);
+  return P;
 };
 const NOMY = -.2;
 const lettres = () => {                    // transforme le nom en nuage de points
@@ -605,39 +666,51 @@ const prepareGL = async () => {
   const data = construit(lettres()); total = data.length / 14;
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
   [['a', 3, 0], ['b', 3, 3], ['c', 4, 6], ['d', 4, 10]].forEach(([n, k, o]) => { const l = gl.getAttribLocation(p, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, 56, o * 4); });
-  for (const n of ['T', 'P', 'S', 'Y', 'H', 'R', 'C']) U[n] = gl.getUniformLocation(p, n);
+  for (const n of ['T', 'P', 'S', 'Y', 'H', 'R', 'C', 'X', 'B', 'G', 'E', 'F']) U[n] = gl.getUniformLocation(p, n);
   gl.enable(gl.BLEND); prog = p; return true;
 };
-let D2 = null, img = null;
+let D2 = null, img = null, medailles = [];
+const G3 = {lacet: 0, tangage: 0, vl: 0, vt: 0, zoom: 1, doigt: [0, 0, 0], vd: 0, choc: 0, libre: 0, choisi: -1, vise: null};   // état de la manipulation 3D
+const reglage = (g, T) => {                  // éclat et taille d'un groupe : une rose vue de profil brille moins, un médaillon non trouvé palpite
+  if (g.axe) { const Y = cap(T), f = (g.axe[2] * Math.cos(Y) - g.axe[0] * Math.sin(Y)) / Math.hypot(...g.axe); return [.28 + .72 * Math.max(0, Math.min(1, f * 1.35)), 1]; }
+  if (g.med === undefined) return [1, 1];
+  return [g.med === G3.choisi ? 1.5 : E.indices.includes(g.med) ? .85 : 1.05 + .5 * Math.sin(T * 3.2 + g.med), medailles[g.med].gros];
+};
 const dessine2D = (T, P, V, Y, ordre) => {   // dessin de secours, sans carte graphique : mêmes calculs que VS
-  const c = ciel.getContext('2d'), {w, h, S, C} = V, {sin, cos, exp, max, min, abs, ceil} = Math, tau = 6.283;
+  const c = ciel.getContext('2d'), {w, h, S, C} = V, {sin, cos, exp, max, min, abs, ceil, hypot} = Math, tau = 6.283, X = G3.tangage, F = G3.doigt, B = G3.choc;
   if (!img || img.width !== w || img.height !== h) img = c.createImageData(w, h);
-  const px = img.data; new Uint32Array(px.buffer).fill(0xff000000);
-  for (const g of ordre) for (let i = g.s * 14, fin = (g.s + g.n) * 14; i < fin; i += 14) {
-    const age = P - D2[i + 10]; if (age < 0) continue;
-    const k = D2[i + 13], ph = D2[i + 12], f = tau * ph, e = 1 - (1 - min(1, age / D2[i + 11])) ** 3, bx = D2[i + 3], by = D2[i + 4], bz = D2[i + 5];
-    let x = D2[i] + (bx - D2[i]) * e, y = D2[i + 1] + (by - D2[i + 1]) * e, z = D2[i + 2] + (bz - D2[i + 2]) * e;
-    if (k === 1) { const a = T * .22 + f; x = D2[i] + (bx * cos(a) - by * sin(a)) * e + sin(T * .4 + f) * .05; y = D2[i + 1] + (bx * sin(a) + by * cos(a)) * e + cos(T * .5 + f) * .06; z = D2[i + 2]; }
+  const px = img.data, D = D2; new Uint32Array(px.buffer).fill(0xff000000);
+  const hz = v => { v = sin(v) * 437.5; return v - Math.floor(v) - .5; };
+  for (const g of ordre) for (let i = g.s * 14, fin = (g.s + g.n) * 14, [gain, ech] = reglage(g, T); i < fin; i += 14) {
+    const age = P - D[i + 10]; if (age < 0) continue;
+    const k = D[i + 13], ph = D[i + 12], f = tau * ph, e = 1 - (1 - min(1, age / D[i + 11])) ** 3, ax = D[i], ay = D[i + 1], az = D[i + 2], bx = D[i + 3], by = D[i + 4], bz = D[i + 5], noir = k === 5 || k === 6;
+    let x = ax + (bx - ax) * e, y = ay + (by - ay) * e, z = az + (bz - az) * e, ox = 0, oy = 0, oz = 0;
+    if (k === 1) { const a = T * .22 + f; x = ax + (bx * cos(a) - by * sin(a)) * e + sin(T * .4 + f) * .05; y = ay + (bx * sin(a) + by * cos(a)) * e + cos(T * .5 + f) * .06; z = az; }
     if (k === 2) {
-      const a = .25 + 1.05 * abs(sin(T * 5.5 + f)), t = .35 * sin(T * .35 + f), ox = bx * cos(a);
-      x = D2[i] + (ox * cos(t) - by * sin(t)) * e + sin(T * .45 + f) * .2 + sin(f) * 1.5 * (1 - e); y = D2[i + 1] + (ox * sin(t) + by * cos(t)) * e + cos(T * .6 + f * 2) * .14 + 1.3 * (1 - e); z = D2[i + 2] + abs(bx) * sin(a) * e + sin(T * .3 + f) * .2;
+      const a = .25 + 1.05 * abs(sin(T * 5.5 + f)), t = .35 * sin(T * .35 + f), p = bx * cos(a);
+      x = ax + (p * cos(t) - by * sin(t)) * e + sin(T * .45 + f) * .2 + sin(f) * 1.5 * (1 - e); y = ay + (p * sin(t) + by * cos(t)) * e + cos(T * .6 + f * 2) * .14 + 1.3 * (1 - e); z = az + abs(bx) * sin(a) * e + sin(T * .3 + f) * .2;
     }
     if (k === 3) { x = bx + sin(T * .3 + f * 3) * .09; y = (by + T * (.02 + .05 * ph) + 3) % 6 - 3; z = bz; }
-    const up = max(0, min(1, (y + .75) / 2.4)), r = k === 4 ? Y * .25 : Y;
-    if (!k || k === 5) { const q = 1 + .013 * sin(T * 1.1) * up; x = x * q + sin(T * .55) * .03 * up * up; y *= q; z *= q; }
-    const X = x * cos(r) + z * sin(r); z = z * cos(r) - x * sin(r);
-    const s = S / (1 - z * .15), u = w / 2 + X * s, v = C - y * s;
-    if (k === 5) {                            // cache sombre derrière une fleur ou le nom
-      const R = D2[i + 9] * s * e;
+    if (k === 7) { const a = .55 * sin(T * .9 + f); x = ax; y = ay; z = az; ox = (bx * cos(a) + bz * sin(a)) * e * ech; oy = by * e * ech; oz = (bz * cos(a) - bx * sin(a)) * e * ech; }
+    const up = max(0, min(1, (y + .75) / 2.4));
+    if (!k || k > 4) { const q = 1 + .013 * sin(T * 1.1) * up; x = x * q + sin(T * .55) * .03 * up * up; y *= q; z *= q; }
+    if (B && !noir) { const n = hypot(x, y - .2, z) || 1; x += (x / n * .8 + hz(ph * 91.7 + by * 7) * 1.7) * B; y += ((y - .2) / n * .8 + hz(ph * 47.3 + bx * 13) * 1.7) * B; z += (z / n * .8 + hz(ph * 71.1 + bz * 17) * 1.7) * B; }
+    const nom = k === 4 || k === 6, r = nom ? .16 * sin(Y) : Y, t = nom ? X * .2 : X, x1 = x * cos(r) + z * sin(r), z1 = z * cos(r) - x * sin(r), y1 = y - .2;
+    x = x1 + ox; y = .2 + y1 * cos(t) - z1 * sin(t) + oy; z = y1 * sin(t) + z1 * cos(t) + oz;
+    let p = 1 / (1 - z * .2), g2 = 0;
+    if (F[2] && !noir) { const dx = x * p - F[0], dy = y * p - F[1], dd = hypot(dx, dy); g2 = exp(-dd * dd * 8) * F[2]; x += dx * g2 * .6; y += dy * g2 * .6; z += abs(g2) * .16; p = 1 / (1 - z * .2); }
+    const s = S * p, u = w / 2 + x * s, v = C - y * s;
+    if (noir) {                              // cache sombre derrière une fleur, un médaillon ou le nom
+      const R = D[i + 9] * s * e * ech;
       for (let j = max(0, ceil(v - R)); j < min(h, v + R); j++) for (let l = max(0, ceil(u - R)); l < min(w, u + R); l++) {
         const d = ((l - u) ** 2 + (j - v) ** 2) / R / R; if (d >= 1) continue;
         const o = 1 - .93 * min(1, (1 - d) / .55), n = (j * w + l) * 4; px[n] *= o; px[n + 1] *= o; px[n + 2] *= o;
       }
       continue;
     }
-    const ec = 2.2 * exp(-age * 2.6), prof = k ? 1 : .38 + .62 * max(0, min(1, (z + .9) / 1.6)), m = min(.8, ec * .4);
-    const lum = (.78 + .22 * sin(T * (1.5 + ph * 3) + f * 7) + 1.6 * max(0, sin(T * (.5 + ph) + f * 9)) ** 40 + ec * .5) * prof * min(1, age * 5) * 330;
-    const R = max(1, D2[i + 9] * s / 300 * (1 + ec * .5)), cr = (D2[i + 6] * (1 - m) + m) * lum, cg = (D2[i + 7] * (1 - m) + m * .95) * lum, cb = (D2[i + 8] * (1 - m) + m * .8) * lum;
+    const ec = 2.2 * exp(-age * 2.6) + abs(g2) * .6, prof = !k || k === 7 ? .3 + .7 * max(0, min(1, (z + .9) / 1.6)) : 1, m = min(.8, ec * .4);
+    const lum = (.78 + .22 * sin(T * (1.5 + ph * 3) + f * 7) + 1.6 * max(0, sin(T * (.5 + ph) + f * 9)) ** 40 + ec * .5) * prof * gain * min(1, age * 5) * 330;
+    const R = max(1, D[i + 9] * s / 300 * (1 + ec * .5)), cr = (D[i + 6] * (1 - m) + m) * lum, cg = (D[i + 7] * (1 - m) + m * .95) * lum, cb = (D[i + 8] * (1 - m) + m * .8) * lum;
     for (let j = max(0, ceil(v - R)); j < min(h, v + R); j++) for (let l = max(0, ceil(u - R)); l < min(w, u + R); l++) {
       const d = 1 - ((l - u) ** 2 + (j - v) ** 2) / R / R; if (d <= 0) continue;
       const n = (j * w + l) * 4; px[n] += cr * d; px[n + 1] += cg * d; px[n + 2] += cb * d;
@@ -645,23 +718,36 @@ const dessine2D = (T, P, V, Y, ordre) => {   // dessin de secours, sans carte gr
   }
   c.putImageData(img, 0, 0);
 };
-const vue = () => { const w = ciel.width, h = ciel.height, S = Math.min(w / 2.72, h * .715 / 3.5); return {w, h, S, C: h * .035 + S * 1.8}; };
+const vue = () => { const w = ciel.width, h = ciel.height, S = Math.min(w / 2.72, h * .715 / 3.5); return {w, h, S: S * G3.zoom, C: h * .035 + S * (1.8 + .2 * (G3.zoom - 1))}; };
+const cap = T => .3 * Math.sin(T * .28) + G3.lacet;
 const dessine = (T, P) => {
   const larg = ciel.clientWidth, haut = ciel.clientHeight, w = Math.round(larg * dens), h = Math.round(haut * dens);
   if (ciel.width !== w || ciel.height !== h) { ciel.width = w; ciel.height = h; }
-  const V = vue(), Y = .3 * Math.sin(T * .28) + lacet;
-  const prof = g => g.z[1] * Math.cos(Y) - g.z[0] * Math.sin(Y), i0 = groupes.findIndex(g => g.z), i1 = groupes.findLastIndex(g => g.z) + 1;
-  const ordre = [...groupes.slice(0, i0), ...groupes.slice(i0, i1).sort((a, b) => prof(a) - prof(b)), ...groupes.slice(i1)];
+  const V = vue(), Y = cap(T), prof = g => g.z[1] * Math.cos(Y) - g.z[0] * Math.sin(Y);
+  const ordre = [...groupes.filter(g => g.z).sort((a, b) => prof(a) - prof(b)), ...groupes.filter(g => !g.z)];   // du fond vers l'avant
   if (!gl) return dessine2D(T, P, V, Y, ordre);
   gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.uniform1f(U.T, T); gl.uniform1f(U.P, P); gl.uniform1f(U.S, V.S); gl.uniform1f(U.Y, Y); gl.uniform2f(U.R, w, h); gl.uniform1f(U.C, V.C); gl.uniform1f(U.H, 1);
-  const lum = () => gl.blendFunc(gl.ONE, gl.ONE), ombre = () => gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA);
-  for (const g of ordre) {
-    const o = g.cache ? g.n : g.z || g === groupes[i1] ? 1 : 0;
-    if (o) { ombre(); gl.drawArrays(gl.POINTS, g.s, o); }
-    lum(); if (g.n > o) gl.drawArrays(gl.POINTS, g.s + o, g.n - o);
+  for (const [n, v] of Object.entries({T, P, S: V.S, Y, C: V.C, H: 1, X: G3.tangage, B: G3.choc})) gl.uniform1f(U[n], v);
+  gl.uniform2f(U.R, w, h); gl.uniform3f(U.F, ...G3.doigt);
+  const trace = (g, ombres) => {
+    const o = g.o || 0, [gain, ech] = reglage(g, T); gl.uniform1f(U.G, gain); gl.uniform1f(U.E, ech);
+    if (o && ombres) { gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); gl.drawArrays(gl.POINTS, g.s, o); }
+    gl.blendFunc(gl.ONE, gl.ONE); if (g.n > o) gl.drawArrays(gl.POINTS, g.s + o, g.n - o);
+  };
+  for (const g of ordre) trace(g, true);
+  if (bloom) { gl.uniform1f(U.H, 6); for (const g of ordre) trace(g, false); }
+};
+const anime3D = dt => {                      // inertie, retour élastique et rotation douce au repos
+  const p = Math.min(3, dt / 16.7), g = G3;
+  if (g.vise !== null) { g.lacet += (g.vise - g.lacet) * .09 * p; g.tangage *= 1 - .09 * p; g.vl = 0; }
+  else if (!doigts.size) {
+    g.lacet += g.vl * p; g.tangage = Math.max(-.6, Math.min(1.1, g.tangage + g.vt * p)); g.vl *= .955 ** p; g.vt *= .9 ** p; g.tangage *= .992 ** p;
+    if (performance.now() - g.libre > 2500 && $('#suite').classList.contains('vu') && !calme) g.lacet += .0022 * p;
   }
-  if (bloom) { gl.uniform1f(U.H, 6); for (const g of groupes) { const o = g.cache ? g.n : g.z || g === groupes[i1] ? 1 : 0; if (g.n > o) gl.drawArrays(gl.POINTS, g.s + o, g.n - o); } }
+  const but = doigts.size === 1 ? 1 : 0; g.vd += ((but - g.doigt[2]) * .09 - g.vd * .16) * p; g.doigt[2] += g.vd * p;
+  if (!but && Math.abs(g.doigt[2]) + Math.abs(g.vd) < .002) g.doigt[2] = g.vd = 0;
+  if (g.explose) { const t = (performance.now() - g.explose) / 2600; g.choc = t < 1 ? Math.sin(Math.PI * t ** .55) ** 2 * .75 : 0; if (t >= 1) g.explose = 0; }
+  for (const m of medailles) m.gros += ((m.i === g.choisi ? 1.75 : 1) - m.gros) * .12 * p;
 };
 let avant = 0;
 const image = ms => {
@@ -670,25 +756,75 @@ const image = ms => {
   if (scrollY > innerHeight || document.hidden) return;
   if (dt > 30 && dt < 200) lents++; else if (lents) lents -= .5;     // téléphone à la peine : on allège
   if (lents > 40) { lents = 0; if (bloom) bloom = false; else if (dens > (gl ? 1.4 : .7)) dens *= .8; }
-  if (!tire) { lacet += elan; elan *= .95; lacet *= .985; }
   if (!prog) return;
+  anime3D(dt);
   const P = t0 ? (ms - t0) / 1000 : 0;
   dessine(ms / 1000, P);
-  if (P > FIN) $('#suite').classList.add('vu');
+  if (P > FIN && !$('#suite').classList.contains('vu')) { $('#suite').classList.add('vu'); montreIndice(); }
 };
 const arrete = () => { cancelAnimationFrame(joue); joue = 0; t0 = 0; $('#suite').classList.remove('vu'); pauseMusique(); };
 const demarre = () => {
   $('#invite').classList.remove('vu'); $('#lecteur').classList.remove('attente');
   $('#lecteur').style.top = $('#place').offsetTop + $('#suite').offsetTop + 'px'; $('#lecteur').classList.toggle('vu', !!lecteur); $('#place').hidden = !lecteur;
-  if (!prog) return $('#suite').classList.add('vu');
+  if (!prog) { $('#indice').hidden = true; return $('#suite').classList.add('vu'); }
   t0 = performance.now() - (calme ? 20000 : 0);
 };
-let tire = null;                           // glisser le doigt fait tourner le bouquet
+/* ============ MANIPULATION : tourner, pincer, toucher, enquêter ============ */
+const doigts = new Map();
+let geste = null, dernier = 0;
+const local = e => { const r = ciel.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const monde = ([x, y]) => { const V = vue(), d = V.w / ciel.clientWidth; return [(x * d - V.w / 2) / V.S, (V.C - y * d) / V.S]; };
+const projette = ([x, y, z]) => {            // où se trouve un médaillon à l'écran, en pixels
+  const V = vue(), d = V.w / ciel.clientWidth, Y = cap(performance.now() / 1000), X = G3.tangage, x1 = x * Math.cos(Y) + z * Math.sin(Y), z1 = z * Math.cos(Y) - x * Math.sin(Y);
+  const y2 = .2 + (y - .2) * Math.cos(X) - z1 * Math.sin(X), z2 = (y - .2) * Math.sin(X) + z1 * Math.cos(X), s = V.S / (1 - z2 * .2);
+  return [(V.w / 2 + x1 * s) / d, (V.C - y2 * s) / d, z2];
+};
+const montreIndice = i => {
+  const n = E.indices.length, tout = CONFIG.indices.length, fini = n === tout, b = $('#indice');
+  b.classList.remove('neuf'); void b.offsetWidth; b.classList.add('neuf');
+  $('#indice small').textContent = fini ? 'Enquête bouclée' : n ? `Enquête en cours : ${n} sur ${tout}` : `${tout} indices cachés`;
+  $('#indice h3').textContent = i !== undefined ? CONFIG.indices[i][1] : fini ? CONFIG.enquete[2] : CONFIG.enquete[0];
+  $('#indice p').textContent = i !== undefined ? CONFIG.indices[i][2] : fini ? CONFIG.enquete[3] : CONFIG.enquete[1];
+};
+const choisit = i => {
+  const neuf = !E.indices.includes(i), Y = cap(performance.now() / 1000), but = medailles[i].an - Math.PI / 2;
+  if (neuf) { E.indices.push(i); garde(); }
+  G3.choisi = i; G3.vise = G3.lacet + Math.atan2(Math.sin(but - Y), Math.cos(but - Y)); G3.vt = 0; montreIndice(i);
+  if (neuf && E.indices.length === CONFIG.indices.length) setTimeout(() => { if (G3.choisi === i) { G3.choisi = -1; G3.vise = null; } G3.explose = performance.now(); setTimeout(montreIndice, 1500); }, 4500);
+};
+const touche = p => {                        // simple appui : un médaillon, sinon les pétales réagissent
+  if (!$('#suite').classList.contains('vu')) return;
+  const [m, d] = medailles.map(m => { const [x, y, z] = projette(m.c); return [m, z > -.15 ? Math.hypot(x - p[0], y - p[1]) - z * 8 : 999]; }).sort((a, b) => a[1] - b[1])[0];
+  if (d < 34 * G3.zoom) return choisit(m.i);
+  if (G3.choisi >= 0) { G3.choisi = -1; G3.vise = null; montreIndice(); }
+  const t = performance.now(); if (t - dernier < 350) G3.explose = t; dernier = t;       // double appui : le bouquet éclate et se reforme
+};
+ciel.onpointerdown = e => {
+  try { ciel.setPointerCapture(e.pointerId); } catch {}
+  const p = local(e); doigts.set(e.pointerId, p); G3.vl = G3.vt = 0; G3.vise = null; G3.doigt = [...monde(p), G3.doigt[2]];
+  geste = doigts.size === 1 ? {t: performance.now(), long: 0} : {ecart: null};
+};
+ciel.onpointermove = e => {
+  const a = doigts.get(e.pointerId); if (!a) return;
+  const p = local(e), dx = p[0] - a[0], dy = p[1] - a[1]; doigts.set(e.pointerId, p); G3.libre = performance.now();
+  if (doigts.size === 1) {
+    G3.vl = dx * .0095; G3.vt = dy * .006; G3.lacet += G3.vl; G3.tangage = Math.max(-.6, Math.min(1.1, G3.tangage + G3.vt));
+    if (geste) geste.long = (geste.long || 0) + Math.hypot(dx, dy);
+    [G3.doigt[0], G3.doigt[1]] = monde(p);
+  } else if (geste) {                        // deux doigts : zoom
+    const [u, v] = [...doigts.values()], l = Math.hypot(u[0] - v[0], u[1] - v[1]);
+    if (geste.ecart) G3.zoom = Math.max(.8, Math.min(2.6, G3.zoom * l / geste.ecart)); geste.ecart = l;
+  }
+};
+ciel.onpointerup = ciel.onpointercancel = e => {
+  if (!doigts.delete(e.pointerId)) return;
+  G3.libre = performance.now();
+  if (e.type === 'pointerup' && !doigts.size && geste?.t && geste.long < 9 && performance.now() - geste.t < 450) touche(local(e));
+  if (!doigts.size) geste = null; else geste = {long: 99};
+};
+ciel.onwheel = e => { if (e.ctrlKey) { e.preventDefault(); G3.zoom = Math.max(.8, Math.min(2.6, G3.zoom * (1 - e.deltaY * .01))); } };
 ciel.addEventListener('webglcontextlost', e => { e.preventDefault(); prog = null; });
 ciel.addEventListener('webglcontextrestored', prepareGL);
-ciel.onpointerdown = e => { tire = e.clientX; };
-ciel.onpointermove = e => { if (tire === null) return; elan = (e.clientX - tire) * .006; lacet = Math.max(-1.1, Math.min(1.1, lacet + elan)); tire = e.clientX; };
-ciel.onpointerup = ciel.onpointercancel = ciel.onpointerleave = () => { tire = null; };
 
 const revelation = async () => {
   dens = Math.min(2.5, devicePixelRatio || 1);
@@ -730,7 +866,7 @@ const pauseMusique = () => { try { lecteur?.pause(); } catch {} enLecture = fals
 
 /* ============ BOUTONS DE FIN ET EXEMPLAIRE SIGNÉ ============ */
 $('#rejouer').onclick = () => {
-  scrollTo({top: 0, behavior: calme ? 'auto' : 'smooth'}); $('#suite').classList.remove('vu'); lacet = 0;
+  scrollTo({top: 0, behavior: calme ? 'auto' : 'smooth'}); $('#suite').classList.remove('vu'); Object.assign(G3, {lacet: 0, tangage: 0, vl: 0, vt: 0, zoom: 1, choisi: -1, vise: null});
   try { lecteur?.restart(); } catch {}
   t0 = performance.now() + 500;
 };
@@ -760,8 +896,8 @@ const exemplaire = async pour => {
   return new Promise(r => c.toBlob(r, 'image/png'));
 };
 const dessineBouquet = (x, X, Y, w, h) => {        // photo du bouquet terminé
-  const garde2 = lacet; lacet = 0; dessine(0, 99); const V = vue(), sh = V.S * 3.62, sw = Math.min(V.w, sh * w / h);
-  x.drawImage(ciel, (V.w - sw) / 2, Math.max(0, V.C - V.S * 1.84), sw, sh, X + (w - sw * h / sh) / 2, Y, sw * h / sh, h); lacet = garde2;
+  const etat = {...G3, doigt: [...G3.doigt]}; Object.assign(G3, {lacet: 0, tangage: 0, zoom: 1, choc: 0, doigt: [0, 0, 0]}); dessine(0, 99); const V = vue(), sh = V.S * 3.62, sw = Math.min(V.w, sh * w / h);
+  x.drawImage(ciel, (V.w - sw) / 2, Math.max(0, V.C - V.S * 1.84), sw, sh, X + (w - sw * h / sh) / 2, Y, sw * h / sh, h); Object.assign(G3, etat);
 };
 const donne = async (bouton, pour) => {
   const txt = bouton.textContent; bouton.textContent = 'Un instant…';
