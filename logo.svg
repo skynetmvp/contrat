@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-256 -256 512 512">
+<defs>
+<radialGradient id="p" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="232"><stop offset=".45" stop-color="#8f5f17"/><stop offset=".75" stop-color="#e0b257"/><stop offset="1" stop-color="#fff0c2"/></radialGradient>
+<radialGradient id="q" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="200"><stop offset=".5" stop-color="#b98328"/><stop offset="1" stop-color="#ffe9ae"/></radialGradient>
+<path id="a" d="M0 0C98-68 98-182 0-228C-98-182-98-68 0 0Z" fill="url(#p)"/>
+<path id="b" d="M0 0C92-60 92-160 0-200C-92-160-92-60 0 0Z" fill="url(#q)"/>
+</defs>
+<rect x="-256" y="-256" width="512" height="512" fill="#0e0b16"/>
+<g stroke="#0e0b16" stroke-width="7" stroke-linejoin="round">
+<use href="#a" transform="rotate(22.5)"/><use href="#a" transform="rotate(67.5)"/><use href="#a" transform="rotate(112.5)"/><use href="#a" transform="rotate(157.5)"/><use href="#a" transform="rotate(202.5)"/><use href="#a" transform="rotate(247.5)"/><use href="#a" transform="rotate(292.5)"/><use href="#a" transform="rotate(337.5)"/>
+<use href="#b" transform="rotate(0)"/><use href="#b" transform="rotate(45)"/><use href="#b" transform="rotate(90)"/><use href="#b" transform="rotate(135)"/><use href="#b" transform="rotate(180)"/><use href="#b" transform="rotate(225)"/><use href="#b" transform="rotate(270)"/><use href="#b" transform="rotate(315)"/>
+</g>
+<circle r="128" fill="#150f22" stroke="#0e0b16" stroke-width="8"/>
+<circle r="119" fill="none" stroke="#e2b75c" stroke-width="5"/>
+<path d="M16 67Q4 67 -8 63Q-19 59 -31 54Q-38 59 -46 61Q-53 63 -60 63Q-70 63 -76 60Q-81 58 -81 54Q-80 51 -74 48Q-68 45 -57 45Q-51 45 -44 46Q-38 47 -32 48Q-24 42 -15 31Q-6 20 5 6Q17 -12 32 -27Q46 -43 65 -57Q60 -54 54 -53Q48 -52 42 -52Q35 -52 29 -53Q24 -54 18 -56Q13 -58 7 -59Q1 -60 -7 -59Q-13 -59 -19 -56Q-25 -54 -29 -49Q-34 -44 -37 -38Q-40 -33 -41 -27Q-41 -23 -38 -19Q-35 -15 -31 -15Q-25 -15 -19 -19Q-14 -23 -9 -29Q-5 -35 -2 -41Q0 -46 1 -50Q1 -51 2 -51Q2 -51 3 -50Q3 -49 3 -47Q4 -41 1 -34Q-1 -28 -6 -24Q-11 -19 -17 -16Q-23 -13 -29 -13Q-34 -13 -37 -15Q-40 -18 -42 -21Q-43 -24 -43 -27Q-43 -34 -39 -41Q-35 -48 -29 -54Q-22 -59 -14 -63Q-5 -66 4 -66Q13 -66 20 -65Q26 -64 32 -62Q37 -60 43 -58Q48 -57 55 -57Q61 -57 67 -60Q72 -62 76 -65Q77 -66 78 -67Q79 -67 79 -67Q81 -67 81 -66Q81 -65 79 -64Q77 -63 76 -62Q75 -61 73 -60Q70 -58 65 -53Q60 -48 53 -41Q47 -34 41 -26Q35 -17 30 -9Q15 13 2 27Q-12 42 -24 50Q-15 53 -7 55Q2 58 9 58Q21 59 31 57Q41 55 47 50Q53 44 53 36Q53 31 50 28Q48 24 42 23Q42 25 40 26Q39 28 37 28Q35 28 33 28Q31 27 30 25Q30 23 31 22Q33 20 34 20Q36 19 37 19Q45 19 50 24Q56 29 56 36Q56 46 50 53Q45 60 36 63Q27 67 16 67ZM-60 61Q-48 61 -37 52Q-42 50 -48 49Q-54 48 -60 48Q-64 48 -68 48Q-72 49 -75 51Q-78 52 -78 54Q-78 57 -74 59Q-70 61 -60 61Z" fill="#ffe7ac" stroke="#ffe7ac" stroke-width="6" stroke-linejoin="round"/>
+</svg>
