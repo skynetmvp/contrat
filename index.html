@@ -239,7 +239,6 @@ const CONFIG = {
   // [case à cocher, formulation dans le message final]
   choix: [
     ['Balade vers Notre-Dame et les quais', 'une balade vers Notre-Dame et les quais'],
-    ['Rendez-vous l’après-midi', 'un rendez-vous l’après-midi'],
     ['Soirée techno', 'une soirée techno'],
     ['Salle de sport à 6 h du matin', 'la salle de sport à 6 h du matin'],
     ['Discussion philosophique', 'une discussion philosophique'],
@@ -270,6 +269,7 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const CLE = 'contrat-validation';
 let E = {etape: 1, lu: [], bonus: 0, choix: [], traits: [], signe: false, indices: []};
 try { E = {...E, ...JSON.parse(localStorage.getItem(CLE) || '{}')}; } catch {}
+if (!E.v) { E.v = 2; const n = E.choix.length; E.choix = E.choix.filter(i => i !== 1).map(i => i > 1 ? i - 1 : i); if (n && !E.choix.length) E.etape = Math.min(E.etape, 4); }   // un choix a été retiré de la liste
 const garde = () => { try { localStorage.setItem(CLE, JSON.stringify(E)); } catch {} };
 const lien = (() => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ''; } })()
   .replace(/[-_.+]+/g, ' ').replace(/[^\p{L}' ]/gu, '').trim().slice(0, 28);
